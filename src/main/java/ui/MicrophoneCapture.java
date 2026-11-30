@@ -19,7 +19,16 @@ public class MicrophoneCapture {
 
     private AudioDispatcher dispatcher;
     private Canvas canvas;
-    private boolean running = false;
+    private volatile boolean running = false;
+    // true only when stop() was called on purpose, so processingFinished()
+    // can tell a deliberate stop apart from the line dying mid-capture
+    // (e.g. the user changed the mic's sample rate/bit depth in Windows).
+    private volatile boolean stopRequested = false;
+    // Caps scheduleRestart() so a permanently unsupported format (e.g. the
+    // device rejecting it outright, not just being mid-reconfiguration)
+    // doesn't retry forever and spam errors - resets to 0 on a success.
+    private volatile int consecutiveFailures = 0;
+    private static final int MAX_CONSECUTIVE_FAILURES = 5;
     private final int bands = 128;
     private GraphicsContext gc;
 
@@ -63,6 +72,7 @@ public class MicrophoneCapture {
 
     public void start() {
         if (running) return;
+        stopRequested = false;
 
         try {
             // Configuración de TarsosDSP - mucho más eficiente
@@ -108,7 +118,12 @@ public class MicrophoneCapture {
 
                 @Override
                 public void processingFinished() {
-                    // limpieza al terminar si es necesario
+                    running = false;
+                    if (!stopRequested) {
+                        // The line died mid-capture instead of via stop() - most
+                        // likely the user changed the mic's format in Windows.
+                        scheduleRestart();
+                    }
                 }
             });
 
@@ -122,16 +137,69 @@ public class MicrophoneCapture {
 
         } catch (Exception ex) {
             System.err.println("Error initializing TarsosDSP: " + ex.getMessage());
+            running = false;
+            if (!stopRequested) {
+                // Opening the line failed outright (e.g. Windows was still
+                // mid-reconfiguration right after a format change) - keep
+                // retrying instead of giving up silently.
+                scheduleRestart();
+            }
         }
+    }
+
+    // Re-scans the mixers and reopens shortly after; start() re-reads
+    // whatever the mic's native format is at that later point in time, so
+    // this is also how the capture picks up a format the user just changed.
+    private void scheduleRestart() {
+        consecutiveFailures++;
+        if (consecutiveFailures > MAX_CONSECUTIVE_FAILURES) {
+            System.err.println("[MicrophoneCapture] giving up after " + consecutiveFailures
+                    + " failed attempts in a row - the current format is likely not supported by this "
+                    + "device at all (not just mid-reconfiguration). Pick a different Sample Rate/Bit "
+                    + "Depth/Channels combination in Settings.");
+            return;
+        }
+        new Thread(() -> {
+            try {
+                Thread.sleep(500);
+            } catch (InterruptedException ignored) {
+            }
+            if (!stopRequested) {
+                start();
+            }
+        }, "MicCapture-Restart").start();
     }
 
     public void stop() {
         if (!running) return;
+        stopRequested = true;
         running = false;
 
         if (dispatcher != null) {
             dispatcher.stop();
         }
+    }
+
+    // Called when the user changes the forced sample rate/bit depth/channels
+    // live in the UI: tear down the current line and reopen with whatever is
+    // now in AppData, without waiting for it to die on its own.
+    public void restartNow() {
+        consecutiveFailures = 0;
+        boolean wasRunning = running;
+        stopRequested = true;
+        running = false;
+        if (wasRunning && dispatcher != null) {
+            dispatcher.stop();
+        }
+
+        new Thread(() -> {
+            try {
+                Thread.sleep(300);
+            } catch (InterruptedException ignored) {
+            }
+            stopRequested = false;
+            start();
+        }, "MicCapture-ManualRestart").start();
     }
 
     /**
@@ -241,9 +309,22 @@ public class MicrophoneCapture {
             Line.Info[] targetLines = mixer.getTargetLineInfo();
             if (targetLines.length > 0 && mixerInfo.getName().toLowerCase().contains(micName.toLowerCase())) {
                 TargetDataLine line = (TargetDataLine) mixer.getLine(targetLines[0]);
-                AudioFormat format = new AudioFormat(44100, 16, 1, true, false);
+                // javax.sound.sampled's Windows SPI goes through the legacy MME
+                // layer, which has no way to read WASAPI's "Default Format" the
+                // user sets in the Sound control panel - a plain open() just
+                // falls back to a fixed legacy default (44100/16/mono), not
+                // whatever the user actually configured. So force the format the
+                // user declared in Settings instead (see AppData.audioSampleRate/
+                // audioBitDepth/audioChannels), matched to what AudioPlayer forces
+                // on the output side too.
+                core.data.AppData appData = core.data.AppData.getInstance();
+                AudioFormat format = new AudioFormat(
+                        appData.getAudioSampleRate(), appData.getAudioBitDepth(),
+                        appData.getAudioChannels(), true, false);
                 line.open(format, bufferSize);
                 line.start();
+                System.out.println("[MicrophoneCapture] " + micName + " opened at " + line.getFormat());
+                consecutiveFailures = 0;
 
                 AudioInputStream audioStream = new AudioInputStream(line);
                 JVMAudioInputStream tarsosStream = new JVMAudioInputStream(audioStream);

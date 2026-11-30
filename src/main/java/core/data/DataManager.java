@@ -19,7 +19,10 @@ public class DataManager {
     }
 
     public static AppData load(AppData appData) {
-        if (!DATA_FILE.exists()) return appData;
+        // Also treat a present-but-empty file as "nothing saved yet" - this
+        // happens if a previous run was killed mid-write (e.g. taskkill /F),
+        // which otherwise throws MismatchedInputException on every launch.
+        if (!DATA_FILE.exists() || DATA_FILE.length() == 0) return appData;
         try {
             return mapper.readValue(DATA_FILE, AppData.class);
         } catch (IOException e) {

@@ -31,6 +31,14 @@ public class AppData {
     private int maxQueueSizeTTS = 45;
     private int maxQueueSizeMUSIC = 45;
 
+    // Forced audio format for BOTH the mic capture (input) and every player's
+    // output line, so they match each other regardless of whatever format
+    // Windows' MME layer happens to hand back by default (it does not track
+    // the WASAPI "Default Format" the user sets in the Sound control panel).
+    private int audioSampleRate = 44100;
+    private int audioBitDepth = 16;
+    private int audioChannels = 1;
+
     private ArrayList<TriggerDTO> triggers = new ArrayList<>();
     private ArrayList<String> bannedUsers = new ArrayList<>();
     private ArrayList<String> adminUsers = new ArrayList<>();
@@ -76,6 +84,10 @@ public class AppData {
 
         this.maxQueueSizeTTS = loaded.maxQueueSizeTTS;
         this.maxQueueSizeMUSIC = loaded.maxQueueSizeMUSIC;
+
+        this.audioSampleRate = loaded.audioSampleRate;
+        this.audioBitDepth = loaded.audioBitDepth;
+        this.audioChannels = loaded.audioChannels;
 
         this.triggers       = new ArrayList<>(loaded.triggers);
         this.bannedUsers    = new ArrayList<>(loaded.bannedUsers);
@@ -127,6 +139,13 @@ public class AppData {
     public void setMaxQueueSizeTTS(int maxQueueSizeTTS) { this.maxQueueSizeTTS = maxQueueSizeTTS; }
     public int getMaxQueueSizeMUSIC() { return maxQueueSizeMUSIC; }
     public void setMaxQueueSizeMUSIC(int maxQueueSizeMUSIC) { this.maxQueueSizeMUSIC = maxQueueSizeMUSIC; }
+
+    public int getAudioSampleRate() { return audioSampleRate; }
+    public void setAudioSampleRate(int audioSampleRate) { this.audioSampleRate = audioSampleRate; }
+    public int getAudioBitDepth() { return audioBitDepth; }
+    public void setAudioBitDepth(int audioBitDepth) { this.audioBitDepth = audioBitDepth; }
+    public int getAudioChannels() { return audioChannels; }
+    public void setAudioChannels(int audioChannels) { this.audioChannels = audioChannels; }
 
 
     public void addTrigger(TriggerDTO dto) {

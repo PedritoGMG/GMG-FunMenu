@@ -24,7 +24,8 @@ public class DeadlockGame extends Game implements ChatCapable, ConsoleCapable, P
                 "Deadlock",
                 "1422450",
                 "Make sure to click \"Start Reading\" (at least the first time) before launching the game, and set the following launch parameters:\n\n" +
-                        "⚠ Note: The application commands only work if you are playing on a solo server and using the ALL chat. \n" +
+                        "⚠ Note: To make this work with Deadlock, you need to install a client-side addon. " +
+                        "Download it here: https://gamebanana.com/mods/748784\n" +
                         "⚠ Automatic chat messages sent by the application (as if you typed them yourself) do not work.",
                 installDir,
                 "-condebug -conclearlog +exec autoexec.cfg",
@@ -35,9 +36,14 @@ public class DeadlockGame extends Game implements ChatCapable, ConsoleCapable, P
             this.cfgFolder = installDir.resolve("game/citadel/cfg");
             this.setupCommands = "bind scrolllock \"exec funMenu\"";
 
+            // chatlogger.js (the Panorama addon) prints "[DLCHATLOG] user|||message"
+            // to the game console. console.log is otherwise noisy engine output, so
+            // this pattern only has to isolate our tagged lines — same "|||"
+            // delimiter as the GMod addon's chat_log.txt (see GMODGame), so both
+            // games share the same AbstractChatLogReader convention.
             this.chatReader = new AbstractChatLogReader() {
                 private final Pattern PATTERN = Pattern.compile(
-                        "^\\d{2}/\\d{2} \\d{2}:\\d{2}:\\d{2} Player Chat \\([^\\)]+\\): \\d+\\.\\d+ - \"(?<user>.+?)\" - (?<message>.+)$"
+                        "^.*\\[DLCHATLOG\\]\\s*(?<user>.+?)\\|\\|\\|(?<message>.+)$"
                 );
 
                 @Override

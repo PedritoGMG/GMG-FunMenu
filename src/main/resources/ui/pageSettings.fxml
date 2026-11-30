@@ -141,6 +141,35 @@
             <Line endX="100.0" endY="-48.414215087890625" startX="459.0" startY="-48.4141845703125" stroke="#ffffffbf" strokeWidth="2.0" />
          </children>
       </VBox>
+      <VBox alignment="CENTER" layoutX="36.0" layoutY="45.0" prefHeight="120.0" prefWidth="160.0" spacing="5.0" styleClass="volume-control">
+         <padding>
+            <Insets bottom="8.0" left="10.0" right="10.0" top="8.0" />
+         </padding>
+         <children>
+            <Text fill="WHITE" strokeType="OUTSIDE" strokeWidth="0.0" text="Audio Format" textAlignment="CENTER">
+               <font>
+                  <Font name="System Bold" size="13.0" />
+               </font>
+            </Text>
+            <Text fill="WHITE" fontSmoothingType="LCD" strokeType="OUTSIDE" strokeWidth="0.0" text="Forces mic + output to match." textAlignment="CENTER" wrappingWidth="135.0">
+               <font>
+                  <Font size="9.0" />
+               </font>
+               <VBox.margin>
+                  <Insets bottom="4.0" />
+               </VBox.margin>
+            </Text>
+            <ComboBox fx:id="audioSampleRateCB" maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308">
+               <VBox.vgrow>ALWAYS</VBox.vgrow>
+            </ComboBox>
+            <ComboBox fx:id="audioBitDepthCB" maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308">
+               <VBox.vgrow>ALWAYS</VBox.vgrow>
+            </ComboBox>
+            <ComboBox fx:id="audioChannelsCB" maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308">
+               <VBox.vgrow>ALWAYS</VBox.vgrow>
+            </ComboBox>
+         </children>
+      </VBox>
       <VBox alignment="CENTER" layoutX="241.0" layoutY="15.0" prefHeight="120.0" prefWidth="519.0" spacing="5.0" styleClass="volume-control">
          <children>
             <Text strokeType="OUTSIDE" strokeWidth="0.0" styleClass="shadow" text="Game Configuration!" textAlignment="CENTER">

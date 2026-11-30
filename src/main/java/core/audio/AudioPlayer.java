@@ -153,9 +153,31 @@ public class AudioPlayer {
     }
 
     private void openLine() throws LineUnavailableException {
+        // Force the output line to the format the user declared in Settings
+        // (AppData.audioSampleRate/audioBitDepth/audioChannels) instead of
+        // whatever the source file happens to be encoded at, so this side
+        // matches MicrophoneCapture's input line exactly.
+        AppData appData = AppData.getInstance();
+        AudioFormat forced = new AudioFormat(
+                appData.getAudioSampleRate(), appData.getAudioBitDepth(),
+                appData.getAudioChannels(), true, false);
+
+        if (!decodedFormat.matches(forced)) {
+            try {
+                din = AudioSystem.getAudioInputStream(forced, din);
+                decodedFormat = forced;
+            } catch (IllegalArgumentException ex) {
+                // This source can't be converted to the forced format (e.g. an
+                // unsupported channel/bit-depth combo) - keep decodedFormat as
+                // decoded from the file instead of failing playback outright.
+                System.err.println("Could not force output format to " + forced + ": " + ex.getMessage());
+            }
+        }
+
         DataLine.Info info = new DataLine.Info(SourceDataLine.class, decodedFormat);
         line = (SourceDataLine) mixer.getLine(info);
         line.open(decodedFormat);
+        System.out.println("[AudioPlayer] output opened at " + decodedFormat);
 
         if (line.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
             volumeControl = (FloatControl) line.getControl(FloatControl.Type.MASTER_GAIN);

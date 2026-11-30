@@ -57,6 +57,9 @@ public class PageSettingsController implements Initializable {
     private Button addAdmin, addBan, btnHelp;
 
     @FXML
+    private ComboBox<Integer> audioSampleRateCB, audioBitDepthCB, audioChannelsCB;
+
+    @FXML
     private ComboBox<Game> gameSelectorCB;
 
     @FXML
@@ -83,6 +86,8 @@ public class PageSettingsController implements Initializable {
         setupIntegerSpinner(musicLimit, appData.getMaxQueueSizeMUSIC(),
                 appData::setMaxQueueSizeMUSIC,
                 Main.playerMusic::setMaxQueueSize);
+
+        setupAudioFormatCombos(appData);
     }
 
     private void showAddUserDialog(String title, String message, Function<String, Boolean> addAction, Consumer<String> addFieldAction) throws IOException {
@@ -357,6 +362,77 @@ public class PageSettingsController implements Initializable {
         factory.valueProperty().addListener((obs, oldValue, newValue) -> {
             setter.accept(newValue);
             applyToPlayer.accept(newValue);
+        });
+    }
+
+
+    // Presets instead of free-text entry: the user told us the exact native
+    // format Windows uses for the mic (something javax.sound.sampled on
+    // Windows cannot read on its own), so these force both the mic capture
+    // and every player's output line to match it. Changing one live-restarts
+    // the running mic capture (PageMainController.getMicCapture()).
+    private void setupAudioFormatCombos(AppData appData) {
+        setupPresetCombo(audioSampleRateCB,
+                List.of(44100, 48000, 88200, 96000, 176400, 192000),
+                appData.getAudioSampleRate(),
+                v -> v + " Hz",
+                appData::setAudioSampleRate);
+
+        // 24/32-bit are NOT options here on purpose: tested against the real
+        // VB-Cable devices with every rate/channel combo (FormatTest), and
+        // javax.sound.sampled's Windows provider rejects them outright for
+        // every single rate - only 8/16-bit ever actually open.
+        setupPresetCombo(audioBitDepthCB,
+                List.of(8, 16),
+                appData.getAudioBitDepth(),
+                v -> v + "-bit",
+                appData::setAudioBitDepth);
+
+        setupPresetCombo(audioChannelsCB,
+                List.of(1, 2),
+                appData.getAudioChannels(),
+                v -> v == 1 ? "Mono" : "Stereo",
+                appData::setAudioChannels);
+    }
+
+    private void setupPresetCombo(ComboBox<Integer> combo, List<Integer> presets, int initialValue,
+            Function<Integer, String> label, IntConsumer setter) {
+        combo.getItems().setAll(presets);
+
+        combo.setCellFactory(lv -> {
+            ListCell<Integer> cell = new ListCell<>() {
+                @Override
+                protected void updateItem(Integer item, boolean empty) {
+                    super.updateItem(item, empty);
+                    setText(empty || item == null ? null : label.apply(item));
+                }
+            };
+            return cell;
+        });
+        combo.setButtonCell(new ListCell<>() {
+            @Override
+            protected void updateItem(Integer item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : label.apply(item));
+            }
+        });
+
+        int selectValue = presets.contains(initialValue) ? initialValue : presets.get(0);
+        if (selectValue != initialValue) {
+            // A previously saved value (e.g. 24-bit, from before this list
+            // was restricted to what the device actually supports) isn't a
+            // valid choice anymore - fall back and persist the correction.
+            setter.accept(selectValue);
+        }
+        combo.getSelectionModel().select(Integer.valueOf(selectValue));
+
+        combo.valueProperty().addListener((obs, oldVal, newVal) -> {
+            if (newVal == null) return;
+            setter.accept(newVal);
+            MicrophoneCapture micCapture = PageMainController.getMicCapture();
+            if (micCapture != null) {
+                micCapture.restartNow();
+            }
         });
     }
 

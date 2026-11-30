@@ -60,6 +60,10 @@ public class PageMainController implements Initializable {
 	private Canvas audioCanvas;
 
 	private static MicrophoneCapture micCapture = null;
+
+	public static MicrophoneCapture getMicCapture() {
+		return micCapture;
+	}
 	
     @Override
     public void initialize(URL location, ResourceBundle resources) {
